@@ -74,7 +74,7 @@ export function PrefectureFlashGame({
   }>({ id: 0, intensity: 'normal' });
   const [shakeKey, setShakeKey] = useState(0);
 
-  const sfx = useSoundEffects();
+  const sfx = useSoundEffects({ suppressOnIosSpeech: true });
 
   const phaseRef = useRef<PrefPhase>('setup');
   const deckRef = useRef<PrefectureItem[]>([]);
@@ -364,7 +364,6 @@ export function PrefectureFlashGame({
   }, [clearTimers]);
 
   const handleStartGame = async () => {
-    sfx.playClick();
     const newDeck = shufflePrefectures(roundCount);
     setDeck(newDeck);
     deckRef.current = newDeck;
@@ -374,7 +373,10 @@ export function PrefectureFlashGame({
     setRounds([]);
     roundsRef.current = [];
     newlyUnlockedRef.current = [];
-    await startAll();
+    // Call startAll() synchronously first inside user tap before any SFX
+    const startPromise = startAll();
+    sfx.playClick();
+    await startPromise;
     startRound(0);
   };
 

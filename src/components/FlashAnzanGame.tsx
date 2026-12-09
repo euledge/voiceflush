@@ -69,7 +69,7 @@ export function FlashAnzanGame({ onBack, onFinish }: FlashAnzanGameProps) {
   }>({ id: 0, intensity: 'normal' });
   const [shakeKey, setShakeKey] = useState(0);
 
-  const sfx = useSoundEffects();
+  const sfx = useSoundEffects({ suppressOnIosSpeech: true });
 
   // Refs for low-latency synchronous voice judgment
   const phaseRef = useRef<AnzanPhase>('setup');
@@ -351,13 +351,15 @@ export function FlashAnzanGame({ onBack, onFinish }: FlashAnzanGameProps) {
   }, [clearTimers]);
 
   const handleStartGame = async () => {
-    sfx.playClick();
     setScore(0);
     setCombo(0);
     setMaxCombo(0);
     setRounds([]);
     roundsRef.current = [];
-    await startAll();
+    // Call startAll() synchronously first inside user tap before any SFX
+    const startPromise = startAll();
+    sfx.playClick();
+    await startPromise;
     startRound(0, preset);
   };
 

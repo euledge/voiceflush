@@ -1,15 +1,29 @@
 import { useCallback, useMemo } from 'react';
 import { getSharedAudioContext } from '../utils/audioContext';
+import { isIOS, isIOSNonSafari } from '../utils/browserSupport';
+
+export interface UseSoundEffectsOptions {
+  /**
+   * When true, skips Web Audio oscillator playback on iOS Safari so that
+   * AVAudioSession does not interrupt active webkitSpeechRecognition sessions.
+   */
+  suppressOnIosSpeech?: boolean;
+}
 
 /**
  * Lightweight Web Audio API sound synthesizer for variety-show / rhythm-game feedback.
  * Requires no external audio assets.
  * Uses the shared AudioContext to avoid iOS WebKit multi-context conflicts with mic input.
  */
-export function useSoundEffects() {
+export function useSoundEffects(options: UseSoundEffectsOptions = {}) {
+  const { suppressOnIosSpeech = false } = options;
+  const isMutedForIosSpeech =
+    suppressOnIosSpeech && isIOS() && !isIOSNonSafari();
+
   const getContext = useCallback((): AudioContext | null => {
+    if (isMutedForIosSpeech) return null;
     return getSharedAudioContext();
-  }, []);
+  }, [isMutedForIosSpeech]);
 
   const playTone = useCallback(
     (

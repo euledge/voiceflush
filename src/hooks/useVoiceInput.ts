@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { unlockSharedAudioContext } from '../utils/audioContext';
-import { isIOS, isIOSNonSafari } from '../utils/browserSupport';
+import { isIOSNonSafari, isSafari } from '../utils/browserSupport';
 import {
   useSpeechRecognition,
   type SpeechResultPayload,
@@ -16,13 +16,10 @@ export interface UseVoiceInputOptions {
  * - Web Speech API (instant interim recognition in ja-JP)
  * - Web Audio API (real-time decibel & volume meter)
  *
- * iOS WebKit handling:
- * - Unlocks the shared AudioContext synchronously inside the user gesture.
- * - On iOS Safari (where webkitSpeechRecognition is supported), starts speech
- *   recognition synchronously and skips simultaneous getUserMedia to prevent
- *   AVAudioSession hardware mic contention.
- * - On iOS Chrome / third-party browsers (where Web Speech API is unavailable),
- *   runs getUserMedia volume monitoring on the shared AudioContext.
+ * Safari (iOS & macOS) handling:
+ * - Starts SpeechRecognition synchronously inside the click/tap gesture BEFORE any await.
+ * - Skips simultaneous getUserMedia & AudioContext activation when SpeechRecognition
+ *   is supported on Safari to prevent AVAudioSession / hardware mic contention.
  */
 export function useVoiceInput(options: UseVoiceInputOptions = {}) {
   const volume = useVoiceVolume();
@@ -33,25 +30,25 @@ export function useVoiceInput(options: UseVoiceInputOptions = {}) {
 
   const { startMic, stopMic } = volume;
   const { start: startSpeech, stop: stopSpeech, isSupported } = speech;
-  const ios = isIOS();
+  const safari = isSafari();
   const iosNonSafari = isIOSNonSafari();
-  const iosSpeechPriority = ios && isSupported;
+  const iosSpeechPriority = safari && isSupported;
 
   const startAll = useCallback(async () => {
-    // Must happen synchronously within click/tap gesture for iOS WebKit
-    unlockSharedAudioContext();
-
     if (iosSpeechPriority) {
-      // On iOS Safari, start SpeechRecognition synchronously within the tap gesture
-      // and avoid opening getUserMedia simultaneously (which steals the mic session).
+      // On Safari (iOS & macOS), start SpeechRecognition synchronously within
+      // the user gesture and avoid opening AudioContext / getUserMedia simultaneously,
+      // which hijacks the audio session and breaks SpeechRecognition.
       startSpeech();
       return true;
     }
 
-    const micOk = await startMic();
+    unlockSharedAudioContext();
+
     if (isSupported) {
       startSpeech();
     }
+    const micOk = await startMic();
     return micOk;
   }, [iosSpeechPriority, isSupported, startMic, startSpeech]);
 
