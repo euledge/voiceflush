@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Flame, Play, Zap, CheckCircle2, XCircle } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Flame,
+  Mic,
+  Play,
+  Zap,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
 import {
   ANZAN_PRESETS,
   generateAnzanQuestion,
@@ -120,7 +129,15 @@ export function FlashAnzanGame({ onBack, onFinish }: FlashAnzanGameProps) {
     }
   }, []);
 
-  const { volume, speech, activeTranscript, startAll, stopAll } = useVoiceInput({
+  const {
+    volume,
+    speech,
+    activeTranscript,
+    iosNonSafari,
+    iosSpeechPriority,
+    startAll,
+    stopAll,
+  } = useVoiceInput({
     onSpeechResult: handleSpeechResult,
   });
 
@@ -407,13 +424,30 @@ export function FlashAnzanGame({ onBack, onFinish }: FlashAnzanGameProps) {
                 )}
               </>
             )}
-            <VolumeGauge
-              volume={volume.volume}
-              decibels={volume.decibels}
-              isSpeaking={volume.isSpeaking}
-              isActive={volume.isActive}
-              compact
-            />
+            {iosSpeechPriority ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void startAll();
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-black transition-colors cursor-pointer ${
+                  speech.isListening
+                    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                    : 'border-amber-400/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                }`}
+              >
+                <Mic className="h-3.5 w-3.5" />
+                {speech.isListening ? '音声認識 ON' : 'マイク再開'}
+              </button>
+            ) : (
+              <VolumeGauge
+                volume={volume.volume}
+                decibels={volume.decibels}
+                isSpeaking={volume.isSpeaking}
+                isActive={volume.isActive}
+                compact
+              />
+            )}
           </div>
         </header>
 
@@ -473,6 +507,17 @@ export function FlashAnzanGame({ onBack, onFinish }: FlashAnzanGameProps) {
                 })}
               </div>
             </div>
+
+            {iosNonSafari && (
+              <div className="flex items-start gap-2 rounded-2xl border border-amber-400/40 bg-amber-500/15 px-4 py-3 text-xs text-amber-100">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-300" />
+                <span>
+                  iPhone の Chrome 等では音声認識が使えません。声で回答するには{' '}
+                  <strong className="text-white underline">Safari</strong>{' '}
+                  で開いてください（このまま右下の代替入力で遊ぶこともできます）。
+                </span>
+              </div>
+            )}
 
             <button
               type="button"
@@ -573,13 +618,43 @@ export function FlashAnzanGame({ onBack, onFinish }: FlashAnzanGameProps) {
                 </div>
 
                 {/* Live Voice Recognition Box */}
-                <div className="rounded-2xl border border-white/15 bg-slate-950/75 px-5 py-4">
-                  <div className="text-[11px] font-bold tracking-wider text-cyan-300 uppercase mb-1">
-                    マイク<Ruby text="認識" reading="にんしき" />ちゅう
+                <div className="rounded-2xl border border-white/15 bg-slate-950/75 px-5 py-4 space-y-2">
+                  <div className="flex items-center justify-center gap-2 text-[11px] font-bold tracking-wider text-cyan-300 uppercase">
+                    <span>
+                      {speech.isSupported ? (
+                        <>
+                          マイク<Ruby text="認識" reading="にんしき" />ちゅう
+                        </>
+                      ) : (
+                        '音声認識 非対応ブラウザ'
+                      )}
+                    </span>
+                    {speech.isSupported && !speech.isListening && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void startAll();
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-black text-amber-200 hover:bg-amber-500/30 cursor-pointer"
+                      >
+                        <Mic className="h-3 w-3" />
+                        マイク再開
+                      </button>
+                    )}
                   </div>
                   <div className="min-h-[2rem] text-xl font-black text-white">
                     {activeTranscript ? (
                       `「${activeTranscript}」`
+                    ) : !speech.isSupported ? (
+                      <span className="text-amber-200 text-xs font-bold">
+                        {iosNonSafari
+                          ? 'iPhoneのChromeは音声認識非対応です。右下の代替入力かSafariをご利用ください。'
+                          : 'このブラウザは音声認識非対応です。右下の代替入力で回答してください。'}
+                      </span>
+                    ) : speech.error ? (
+                      <span className="text-amber-200 text-xs font-bold">
+                        {speech.error}
+                      </span>
                     ) : (
                       <span className="text-slate-500 text-base">
                         こえにだしてこたえてね！

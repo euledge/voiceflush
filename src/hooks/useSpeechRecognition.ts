@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isIOSNonSafari } from '../utils/browserSupport';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -46,6 +47,9 @@ type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
 
 function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null {
   if (typeof window === 'undefined') return null;
+  // Third-party browsers on iOS (Chrome, Firefox, Edge, etc.) run inside WKWebView
+  // where Apple restricts Web Speech API; treat them as unsupported.
+  if (isIOSNonSafari()) return null;
   const w = window as unknown as {
     SpeechRecognition?: SpeechRecognitionConstructor;
     webkitSpeechRecognition?: SpeechRecognitionConstructor;
@@ -127,7 +131,11 @@ export function useSpeechRecognition(
   const startInternal = useCallback(() => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      setError('このブラウザはWeb Speech APIに対応していません（Chrome / Edge推奨）。');
+      setError(
+        isIOSNonSafari()
+          ? 'iPhoneのChrome等では音声認識に対応していません。Safariで開くか、代替入力をご利用ください。'
+          : 'このブラウザはWeb Speech APIに対応していません（PCはChrome / Edge、iPhoneはSafari推奨）。'
+      );
       return;
     }
 

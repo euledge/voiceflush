@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { unlockSharedAudioContext } from '../utils/audioContext';
 
 export type MicPermissionState = 'idle' | 'requesting' | 'granted' | 'denied' | 'unsupported';
 
@@ -33,7 +34,7 @@ export function useVoiceVolume(): VoiceVolumeState {
   const [permissionState, setPermissionState] = useState<MicPermissionState>('idle');
   const [error, setError] = useState<string | null>(null);
 
-  const audioCtxRef = useRef<AudioContext | null>(null);
+  const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -44,15 +45,26 @@ export function useVoiceVolume(): VoiceVolumeState {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
+    if (sourceRef.current) {
+      try {
+        sourceRef.current.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+      sourceRef.current = null;
+    }
+    if (analyserRef.current) {
+      try {
+        analyserRef.current.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+      analyserRef.current = null;
+    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
-    if (audioCtxRef.current) {
-      void audioCtxRef.current.close();
-      audioCtxRef.current = null;
-    }
-    analyserRef.current = null;
     smoothVolRef.current = 0;
     setIsActive(false);
     setVolume(0);
@@ -60,6 +72,9 @@ export function useVoiceVolume(): VoiceVolumeState {
   }, []);
 
   const startMic = useCallback(async (): Promise<boolean> => {
+    // Synchronously unlock/resume shared AudioContext within the user gesture
+    const unlockedCtx = unlockSharedAudioContext();
+
     if (isActive && streamRef.current) return true;
 
     if (
@@ -85,18 +100,24 @@ export function useVoiceVolume(): VoiceVolumeState {
       });
       streamRef.current = stream;
 
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext })
-          .webkitAudioContext;
-      const audioCtx = new AudioCtx();
-      audioCtxRef.current = audioCtx;
+      const audioCtx = unlockedCtx ?? unlockSharedAudioContext();
+      if (!audioCtx) {
+        setPermissionState('unsupported');
+        setError('このブラウザはWeb Audio APIに対応していません。');
+        stopMic();
+        return false;
+      }
+
+      if ((audioCtx.state as string) !== 'running') {
+        void audioCtx.resume().catch(() => {});
+      }
 
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 512;
       analyser.smoothingTimeConstant = 0.4;
       source.connect(analyser);
+      sourceRef.current = source;
       analyserRef.current = analyser;
 
       const timeData = new Uint8Array(analyser.fftSize);

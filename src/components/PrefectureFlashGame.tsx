@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Flame,
+  Mic,
   Play,
   MapPin,
   Sparkles,
@@ -142,7 +144,15 @@ export function PrefectureFlashGame({
     }
   }, []);
 
-  const { volume, speech, activeTranscript, startAll, stopAll } = useVoiceInput({
+  const {
+    volume,
+    speech,
+    activeTranscript,
+    iosNonSafari,
+    iosSpeechPriority,
+    startAll,
+    stopAll,
+  } = useVoiceInput({
     onSpeechResult: handleSpeechResult,
   });
 
@@ -439,13 +449,30 @@ export function PrefectureFlashGame({
                 )}
               </>
             )}
-            <VolumeGauge
-              volume={volume.volume}
-              decibels={volume.decibels}
-              isSpeaking={volume.isSpeaking}
-              isActive={volume.isActive}
-              compact
-            />
+            {iosSpeechPriority ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void startAll();
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-black transition-colors cursor-pointer ${
+                  speech.isListening
+                    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                    : 'border-amber-400/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                }`}
+              >
+                <Mic className="h-3.5 w-3.5" />
+                {speech.isListening ? '音声認識 ON' : 'マイク再開'}
+              </button>
+            ) : (
+              <VolumeGauge
+                volume={volume.volume}
+                decibels={volume.decibels}
+                isSpeaking={volume.isSpeaking}
+                isActive={volume.isActive}
+                compact
+              />
+            )}
           </div>
         </header>
 
@@ -529,6 +556,17 @@ export function PrefectureFlashGame({
                 ))}
               </div>
             </div>
+
+            {iosNonSafari && (
+              <div className="flex items-start gap-2 rounded-2xl border border-amber-400/40 bg-amber-500/15 px-4 py-3 text-xs text-amber-100">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-300" />
+                <span>
+                  iPhone の Chrome 等では音声認識が使えません。声で回答するには{' '}
+                  <strong className="text-white underline">Safari</strong>{' '}
+                  で開いてください（このまま右下の代替入力・4択ボタンで遊ぶこともできます）。
+                </span>
+              </div>
+            )}
 
             <button
               type="button"
@@ -680,13 +718,39 @@ export function PrefectureFlashGame({
 
                     {/* Live Speech Readout during answering */}
                     {phase === 'answering' && (
-                      <div className="rounded-2xl border border-white/15 bg-slate-950/80 px-4 py-3">
-                        <div className="text-[10px] font-bold tracking-wider text-cyan-300 uppercase">
-                          おおきな声でさけぶとボーナス！
+                      <div className="rounded-2xl border border-white/15 bg-slate-950/80 px-4 py-3 space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-cyan-300 uppercase">
+                          <span>
+                            {speech.isSupported
+                              ? 'おおきな声でさけぶとボーナス！'
+                              : '音声認識 非対応ブラウザ'}
+                          </span>
+                          {speech.isSupported && !speech.isListening && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void startAll();
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-200 hover:bg-amber-500/30 cursor-pointer"
+                            >
+                              <Mic className="h-3 w-3" />
+                              マイク再開
+                            </button>
+                          )}
                         </div>
-                        <div className="mt-0.5 min-h-[1.75rem] text-lg font-black text-white truncate">
+                        <div className="min-h-[1.75rem] text-lg font-black text-white">
                           {activeTranscript ? (
-                            `「${activeTranscript}」`
+                            <span className="block truncate">「{activeTranscript}」</span>
+                          ) : !speech.isSupported ? (
+                            <span className="text-xs font-bold text-amber-200">
+                              {iosNonSafari
+                                ? 'iPhoneのChromeは音声認識非対応です。右下の代替入力かSafariをご利用ください。'
+                                : 'このブラウザは音声認識非対応です。右下の代替入力で回答してください。'}
+                            </span>
+                          ) : speech.error ? (
+                            <span className="text-xs font-bold text-amber-200">
+                              {speech.error}
+                            </span>
                           ) : (
                             <span className="text-sm text-slate-500">
                               <Ruby text="都道府県" reading="とどうふけん" />

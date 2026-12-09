@@ -1,26 +1,14 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
+import { getSharedAudioContext } from '../utils/audioContext';
 
 /**
  * Lightweight Web Audio API sound synthesizer for variety-show / rhythm-game feedback.
  * Requires no external audio assets.
+ * Uses the shared AudioContext to avoid iOS WebKit multi-context conflicts with mic input.
  */
 export function useSoundEffects() {
-  const ctxRef = useRef<AudioContext | null>(null);
-
   const getContext = useCallback((): AudioContext | null => {
-    if (typeof window === 'undefined') return null;
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return null;
-    if (!ctxRef.current) {
-      ctxRef.current = new AudioCtx();
-    }
-    if (ctxRef.current.state === 'suspended') {
-      void ctxRef.current.resume();
-    }
-    return ctxRef.current;
+    return getSharedAudioContext();
   }, []);
 
   const playTone = useCallback(

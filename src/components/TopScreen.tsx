@@ -32,7 +32,16 @@ interface TopScreenProps {
 }
 
 export function TopScreen({ saveData, onSelectMode }: TopScreenProps) {
-  const { volume, speech, activeTranscript, startAll, stopAll } = useVoiceInput();
+  const {
+    volume,
+    speech,
+    activeTranscript,
+    iosNonSafari,
+    iosSpeechPriority,
+    startAll,
+    stopAll,
+  } = useVoiceInput();
+  const isMicTestRunning = volume.isActive || speech.isListening;
   const { furiganaEnabled, toggleFurigana } = useFurigana();
   const [copied, setCopied] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
@@ -192,12 +201,12 @@ export function TopScreen({ saveData, onSelectMode }: TopScreenProps) {
               type="button"
               onClick={handleToggleMicTest}
               className={`inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-black transition-all cursor-pointer shrink-0 ${
-                volume.isActive
+                isMicTestRunning
                   ? 'bg-rose-500/20 text-rose-200 border border-rose-400/50 hover:bg-rose-500/30'
                   : 'bg-gradient-to-r from-cyan-400 to-fuchsia-500 text-slate-950 shadow-[0_0_25px_rgba(34,211,238,0.45)] hover:scale-[1.02] active:scale-[0.98]'
               }`}
             >
-              {volume.isActive ? (
+              {isMicTestRunning ? (
                 <>
                   <MicOff className="h-4 w-4" />
                   テスト<Ruby text="停止" reading="ていし" />
@@ -212,13 +221,21 @@ export function TopScreen({ saveData, onSelectMode }: TopScreenProps) {
           </div>
 
           <div className="mt-5 space-y-3">
-            <VolumeGauge
-              volume={volume.volume}
-              decibels={volume.decibels}
-              isSpeaking={volume.isSpeaking}
-              isActive={volume.isActive}
-              peakVolume={volume.peakVolume}
-            />
+            {!iosSpeechPriority && (
+              <VolumeGauge
+                volume={volume.volume}
+                decibels={volume.decibels}
+                isSpeaking={volume.isSpeaking}
+                isActive={volume.isActive}
+                peakVolume={volume.peakVolume}
+              />
+            )}
+
+            {iosSpeechPriority && (
+              <div className="rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3.5 py-2 text-xs text-cyan-200">
+                iPhone / iPad の Safari では音声認識を安定させるため、マイク認識優先モードで動作します。
+              </div>
+            )}
 
             {/* Live transcript preview */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-2.5 text-sm">
@@ -229,9 +246,11 @@ export function TopScreen({ saveData, onSelectMode }: TopScreenProps) {
                 <span className="truncate font-bold text-white">
                   {activeTranscript ? (
                     `「${activeTranscript}」`
-                  ) : volume.isActive ? (
+                  ) : isMicTestRunning ? (
                     <span className="text-slate-400">
-                      マイクにむかって話しかけてみてね…
+                      {speech.isSupported
+                        ? 'マイクにむかって話しかけてみてね…'
+                        : '声量テスト中（音声認識は非対応ブラウザです）'}
                     </span>
                   ) : (
                     <span className="text-slate-500">たいきちゅう</span>
@@ -245,6 +264,35 @@ export function TopScreen({ saveData, onSelectMode }: TopScreenProps) {
                 </span>
               )}
             </div>
+
+            {iosNonSafari && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-3 text-xs text-amber-100">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-300" />
+                  <span>
+                    iPhone の Chrome 等では Apple の仕様により音声認識（Web Speech API）が使えません。声で遊ぶには{' '}
+                    <strong className="text-white underline">Safari</strong> で開いてください（このまま代替入力でも遊べます）。
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyUrl}
+                  className="inline-flex shrink-0 items-center gap-1.5 self-end sm:self-center rounded-lg border border-amber-300/50 bg-amber-400/20 px-3 py-1.5 text-[11px] font-black text-amber-50 hover:bg-amber-400/30 transition-colors cursor-pointer"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-300" />
+                      URLをコピーしました
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      URLをコピー（Safariで開く）
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
 
             {(volume.error || speech.error) && (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
@@ -266,7 +314,9 @@ export function TopScreen({ saveData, onSelectMode }: TopScreenProps) {
                     ) : (
                       <>
                         <Copy className="h-3.5 w-3.5" />
-                        URLをコピー（Chrome/Edgeで開く）
+                        {iosNonSafari
+                          ? 'URLをコピー（Safariで開く）'
+                          : 'URLをコピー（Chrome/Edgeで開く）'}
                       </>
                     )}
                   </button>
