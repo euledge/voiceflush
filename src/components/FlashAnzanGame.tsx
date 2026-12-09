@@ -69,7 +69,7 @@ export function FlashAnzanGame({ onBack, onFinish }: FlashAnzanGameProps) {
   }>({ id: 0, intensity: 'normal' });
   const [shakeKey, setShakeKey] = useState(0);
 
-  const sfx = useSoundEffects({ suppressOnIosSpeech: true });
+  const sfx = useSoundEffects();
 
   // Refs for low-latency synchronous voice judgment
   const phaseRef = useRef<AnzanPhase>('setup');
@@ -620,30 +620,37 @@ export function FlashAnzanGame({ onBack, onFinish }: FlashAnzanGameProps) {
                 </div>
 
                 {/* Live Voice Recognition Box */}
-                <div className="rounded-2xl border border-white/15 bg-slate-950/75 px-5 py-4 space-y-2">
+                <div className="rounded-2xl border border-white/15 bg-slate-950/75 px-5 py-4 space-y-3">
                   <div className="flex items-center justify-center gap-2 text-[11px] font-bold tracking-wider text-cyan-300 uppercase">
-                    <span>
-                      {speech.isSupported ? (
-                        <>
-                          マイク<Ruby text="認識" reading="にんしき" />ちゅう
-                        </>
+                    {speech.isSupported ? (
+                      speech.isListening ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+                          マイク<Ruby text="認識" reading="にんしき" />ちゅう（ききとりOK！）
+                        </span>
                       ) : (
-                        '音声認識 非対応ブラウザ'
-                      )}
-                    </span>
-                    {speech.isSupported && !speech.isListening && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void startAll();
-                        }}
-                        className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-black text-amber-200 hover:bg-amber-500/30 cursor-pointer"
-                      >
-                        <Mic className="h-3 w-3" />
-                        マイク再開
-                      </button>
+                        <span className="text-amber-300">
+                          マイクがいちじていし中（下のボタンをタップ！）
+                        </span>
+                      )
+                    ) : (
+                      <span>音声認識 非対応ブラウザ</span>
                     )}
                   </div>
+
+                  {speech.isSupported && !speech.isListening && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        speech.start();
+                      }}
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-cyan-400 py-3.5 text-base font-black text-slate-950 shadow-[0_0_24px_rgba(232,121,249,0.55)] active:scale-[0.98] transition-transform cursor-pointer"
+                    >
+                      <Mic className="h-5 w-5" />
+                      タップしてこえでこたえる！
+                    </button>
+                  )}
+
                   <div className="min-h-[2rem] text-xl font-black text-white">
                     {activeTranscript ? (
                       `「${activeTranscript}」`

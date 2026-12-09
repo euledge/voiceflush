@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isIOSNonSafari } from '../utils/browserSupport';
+import { isIOSNonSafari, isSafari } from '../utils/browserSupport';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -103,6 +103,8 @@ export function useSpeechRecognition(
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const shouldListenRef = useRef(false);
   const restartTimerRef = useRef<number | null>(null);
+  const quickEndCountRef = useRef(0);
+  const sessionStartedAtRef = useRef(0);
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
 
@@ -156,11 +158,13 @@ export function useSpeechRecognition(
     recognition.maxAlternatives = 3;
 
     recognition.onstart = () => {
+      sessionStartedAtRef.current = Date.now();
       setIsListening(true);
       setError(null);
     };
 
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
+      quickEndCountRef.current = 0;
       let latestFinal = '';
       let latestInterim = '';
       const alternatives: string[] = [];
@@ -224,21 +228,43 @@ export function useSpeechRecognition(
 
     recognition.onend = () => {
       setIsListening(false);
-      if (shouldListenRef.current) {
-        clearRestartTimer();
-        restartTimerRef.current = window.setTimeout(() => {
-          if (shouldListenRef.current) {
-            startInternal();
-          }
-        }, 120);
+      if (!shouldListenRef.current) return;
+
+      const livedMs = Date.now() - sessionStartedAtRef.current;
+      // On Safari, background restarts without a user gesture fail immediately and
+      // cause an infinite abort/restart loop. Stop auto-restarting after 1 quick end
+      // so the UI can cleanly offer a one-tap resume button.
+      if (isSafari()) {
+        if (livedMs < 1200) {
+          quickEndCountRef.current += 1;
+        } else {
+          quickEndCountRef.current = 0;
+        }
+        if (quickEndCountRef.current >= 2) {
+          shouldListenRef.current = false;
+          return;
+        }
       }
+
+      clearRestartTimer();
+      restartTimerRef.current = window.setTimeout(() => {
+        if (shouldListenRef.current) {
+          startInternal();
+        }
+      }, 150);
     };
 
     recognitionRef.current = recognition;
     try {
+      sessionStartedAtRef.current = Date.now();
       recognition.start();
     } catch {
-      // If start fails due to overlapping session, retry briefly
+      if (isSafari()) {
+        // Don't loop on Safari if start() was rejected outside a user gesture
+        shouldListenRef.current = false;
+        setIsListening(false);
+        return;
+      }
       clearRestartTimer();
       restartTimerRef.current = window.setTimeout(() => {
         if (shouldListenRef.current) {
@@ -249,10 +275,12 @@ export function useSpeechRecognition(
   }, [clearRestartTimer, lang]);
 
   const start = useCallback(() => {
+    clearRestartTimer();
+    quickEndCountRef.current = 0;
     shouldListenRef.current = true;
     setError(null);
     startInternal();
-  }, [startInternal]);
+  }, [clearRestartTimer, startInternal]);
 
   const resetTranscript = useCallback(() => {
     setTranscript('');

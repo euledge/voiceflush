@@ -35,15 +35,16 @@ export function useVoiceInput(options: UseVoiceInputOptions = {}) {
   const iosSpeechPriority = safari && isSupported;
 
   const startAll = useCallback(async () => {
+    // Unlock shared AudioContext synchronously inside user tap so SFX work on Safari/iOS
+    unlockSharedAudioContext();
+
     if (iosSpeechPriority) {
       // On Safari (iOS & macOS), start SpeechRecognition synchronously within
-      // the user gesture and avoid opening AudioContext / getUserMedia simultaneously,
-      // which hijacks the audio session and breaks SpeechRecognition.
+      // the user gesture and avoid opening getUserMedia simultaneously,
+      // which causes hardware mic contention with SpeechRecognition.
       startSpeech();
       return true;
     }
-
-    unlockSharedAudioContext();
 
     if (isSupported) {
       startSpeech();

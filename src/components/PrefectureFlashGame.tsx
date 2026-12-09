@@ -74,7 +74,7 @@ export function PrefectureFlashGame({
   }>({ id: 0, intensity: 'normal' });
   const [shakeKey, setShakeKey] = useState(0);
 
-  const sfx = useSoundEffects({ suppressOnIosSpeech: true });
+  const sfx = useSoundEffects();
 
   const phaseRef = useRef<PrefPhase>('setup');
   const deckRef = useRef<PrefectureItem[]>([]);
@@ -720,26 +720,37 @@ export function PrefectureFlashGame({
 
                     {/* Live Speech Readout during answering */}
                     {phase === 'answering' && (
-                      <div className="rounded-2xl border border-white/15 bg-slate-950/80 px-4 py-3 space-y-1">
-                        <div className="flex items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-cyan-300 uppercase">
-                          <span>
-                            {speech.isSupported
-                              ? 'おおきな声でさけぶとボーナス！'
-                              : '音声認識 非対応ブラウザ'}
-                          </span>
-                          {speech.isSupported && !speech.isListening && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void startAll();
-                              }}
-                              className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-200 hover:bg-amber-500/30 cursor-pointer"
-                            >
-                              <Mic className="h-3 w-3" />
-                              マイク再開
-                            </button>
+                      <div className="rounded-2xl border border-white/15 bg-slate-950/80 px-4 py-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-bold tracking-wider uppercase">
+                          {speech.isSupported ? (
+                            speech.isListening ? (
+                              <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+                                ききとり中（おおきな声でボーナス！）
+                              </span>
+                            ) : (
+                              <span className="text-amber-300">
+                                マイク一時停止中（下のボタンをタップ！）
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-cyan-300">音声認識 非対応ブラウザ</span>
                           )}
                         </div>
+
+                        {speech.isSupported && !speech.isListening && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              speech.start();
+                            }}
+                            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-cyan-400 py-3 text-sm font-black text-slate-950 shadow-[0_0_20px_rgba(232,121,249,0.5)] active:scale-[0.98] transition-transform cursor-pointer"
+                          >
+                            <Mic className="h-4 w-4" />
+                            タップしてこえでこたえる！
+                          </button>
+                        )}
+
                         <div className="min-h-[1.75rem] text-lg font-black text-white">
                           {activeTranscript ? (
                             <span className="block truncate">「{activeTranscript}」</span>
